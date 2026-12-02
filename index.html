@@ -207,15 +207,15 @@
           </button>
         </div>
 
-        <!-- Kit Type & Remark Pill Bars -->
+        <!-- Kit Type & Telegram Linkage Pill Bars -->
         <div id="extraFilterBars" class="hidden flex flex-col items-start gap-2.5 w-full">
           <!-- Kit Type Pills -->
           <div id="kitTypePillGroup" class="inline-flex items-center rounded-lg border border-slate-200 bg-white p-1 text-xs font-medium shadow-sm overflow-x-auto max-w-full">
             <!-- Populated dynamically -->
           </div>
 
-          <!-- Remark Pills -->
-          <div id="remarkPillGroup" class="inline-flex items-center rounded-lg border border-slate-200 bg-white p-1 text-xs font-medium shadow-sm overflow-x-auto max-w-full">
+          <!-- Telegram Linkage Pills -->
+          <div id="telegramPillGroup" class="inline-flex items-center rounded-lg border border-slate-200 bg-white p-1 text-xs font-medium shadow-sm overflow-x-auto max-w-full">
             <!-- Populated dynamically -->
           </div>
         </div>
@@ -443,7 +443,7 @@
     // Filter states
     let currentFilter = "all"; // 'all' | 'delivery' | 'pending'
     let currentKitTypeFilter = "all";
-    let currentRemarkFilter = "all";
+    let currentTelegramFilter = "all";
 
     // View & Sort states (Default view: table)
     let currentViewMode = "table"; // 'table' | 'card'
@@ -472,6 +472,14 @@
         hideSearchDropdown();
       }
     });
+
+    function getTelegramLabel(p) {
+      const val = String(p?.telegramLinkage || "").trim();
+      if (!val) return "Not Yet Link";
+      if (val.toLowerCase() === "linked") return "Linked";
+      if (val.toLowerCase() === "not yet link" || val.toLowerCase() === "not yet linked") return "Not Yet Link";
+      return val;
+    }
 
     function escapeHtml(str) {
       return String(str || "")
@@ -636,7 +644,6 @@
       const selected = currentSuggestions[index];
       if (!selected) return;
 
-      // Sync with activePolicies if already loaded so updates reflect in table/cards
       const existingIdx = activePolicies.findIndex(
         p => String(p.policyNumber) === String(selected.policyNumber)
       );
@@ -881,7 +888,7 @@
       const dashboard = document.getElementById("breezewayDashboard");
 
       currentKitTypeFilter = "all";
-      currentRemarkFilter = "all";
+      currentTelegramFilter = "all";
 
       if (!agent) {
         activePolicies = [];
@@ -1098,7 +1105,7 @@
       const uniqueKits = [...new Set(activePolicies.map(p => (p.kitType || "").trim()).filter(Boolean))].sort();
       if (!uniqueKits.includes(currentKitTypeFilter)) currentKitTypeFilter = "all";
 
-      const baseForKitCounts = activePolicies.filter(p => matchesStatus(p) && matchesRemark(p));
+      const baseForKitCounts = activePolicies.filter(p => matchesStatus(p) && matchesTelegram(p));
       let kitHtml = `<span class="px-2.5 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Kit Type:</span>`;
       kitHtml += `<button onclick="setKitTypeFilter('all')" class="${currentKitTypeFilter === 'all' ? ACTIVE_PILL_CLASS : INACTIVE_PILL_CLASS}">All (${baseForKitCounts.length})</button>`;
 
@@ -1106,32 +1113,33 @@
         const count = baseForKitCounts.filter(p => (p.kitType || "").trim() === kit).length;
         const isActive = currentKitTypeFilter === kit;
         const safeVal = kit.replace(/'/g, "\\'");
-        kitHtml += `<button onclick="setKitTypeFilter('${safeVal}')" class="${isActive ? ACTIVE_PILL_CLASS : INACTIVE_PILL_CLASS}">${kit} (${count})</button>`;
+        kitHtml += `<button onclick="setKitTypeFilter('${safeVal}')" class="${isActive ? ACTIVE_PILL_CLASS : INACTIVE_PILL_CLASS}">${escapeHtml(kit)} (${count})</button>`;
       });
       kitGroup.innerHTML = kitHtml;
 
-      const remarkGroup = document.getElementById("remarkPillGroup");
-      const uniqueRemarks = [...new Set(activePolicies.map(p => (p.remark || "").trim()).filter(Boolean))].sort();
-      const hasBlankRemarks = activePolicies.some(p => !p.remark || p.remark.trim() === "");
-      const validRemarks = ["all", "__BLANK__", ...uniqueRemarks];
-      if (!validRemarks.includes(currentRemarkFilter)) currentRemarkFilter = "all";
-
-      const baseForRemarkCounts = activePolicies.filter(p => matchesStatus(p) && matchesKitType(p));
-      let remarkHtml = `<span class="px-2.5 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Remark:</span>`;
-      remarkHtml += `<button onclick="setRemarkFilter('all')" class="${currentRemarkFilter === 'all' ? ACTIVE_PILL_CLASS : INACTIVE_PILL_CLASS}">All (${baseForRemarkCounts.length})</button>`;
-
-      if (hasBlankRemarks) {
-        const blankCount = baseForRemarkCounts.filter(p => !p.remark || p.remark.trim() === "").length;
-        remarkHtml += `<button onclick="setRemarkFilter('__BLANK__')" class="${currentRemarkFilter === '__BLANK__' ? ACTIVE_PILL_CLASS : INACTIVE_PILL_CLASS}">No Remark (${blankCount})</button>`;
+      const telegramGroup = document.getElementById("telegramPillGroup");
+      const uniqueTelegram = [...new Set(activePolicies.map(p => getTelegramLabel(p)))].sort((a, b) => {
+        if (a === "Linked") return -1;
+        if (b === "Linked") return 1;
+        if (a === "Not Yet Link") return -1;
+        if (b === "Not Yet Link") return 1;
+        return a.localeCompare(b);
+      });
+      if (currentTelegramFilter !== "all" && !uniqueTelegram.includes(currentTelegramFilter)) {
+        currentTelegramFilter = "all";
       }
 
-      uniqueRemarks.forEach(rem => {
-        const count = baseForRemarkCounts.filter(p => (p.remark || "").trim() === rem).length;
-        const isActive = currentRemarkFilter === rem;
-        const safeVal = rem.replace(/'/g, "\\'");
-        remarkHtml += `<button onclick="setRemarkFilter('${safeVal}')" class="${isActive ? ACTIVE_PILL_CLASS : INACTIVE_PILL_CLASS}">${rem} (${count})</button>`;
+      const baseForTelegramCounts = activePolicies.filter(p => matchesStatus(p) && matchesKitType(p));
+      let telegramHtml = `<span class="px-2.5 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Telegram Linkage:</span>`;
+      telegramHtml += `<button onclick="setTelegramFilter('all')" class="${currentTelegramFilter === 'all' ? ACTIVE_PILL_CLASS : INACTIVE_PILL_CLASS}">All (${baseForTelegramCounts.length})</button>`;
+
+      uniqueTelegram.forEach(tg => {
+        const count = baseForTelegramCounts.filter(p => getTelegramLabel(p) === tg).length;
+        const isActive = currentTelegramFilter === tg;
+        const safeVal = tg.replace(/'/g, "\\'");
+        telegramHtml += `<button onclick="setTelegramFilter('${safeVal}')" class="${isActive ? ACTIVE_PILL_CLASS : INACTIVE_PILL_CLASS}">${escapeHtml(tg)} (${count})</button>`;
       });
-      remarkGroup.innerHTML = remarkHtml;
+      telegramGroup.innerHTML = telegramHtml;
     }
 
     function matchesStatus(p) {
@@ -1145,10 +1153,9 @@
       return (p.kitType || "").trim() === currentKitTypeFilter;
     }
 
-    function matchesRemark(p) {
-      if (currentRemarkFilter === "all") return true;
-      if (currentRemarkFilter === "__BLANK__") return !p.remark || p.remark.trim() === "";
-      return (p.remark || "").trim() === currentRemarkFilter;
+    function matchesTelegram(p) {
+      if (currentTelegramFilter === "all") return true;
+      return getTelegramLabel(p) === currentTelegramFilter;
     }
 
     function setKitTypeFilter(kitType) {
@@ -1156,8 +1163,8 @@
       updateCountsAndRender();
     }
 
-    function setRemarkFilter(remarkVal) {
-      currentRemarkFilter = remarkVal;
+    function setTelegramFilter(tgVal) {
+      currentTelegramFilter = tgVal;
       updateCountsAndRender();
     }
 
@@ -1222,7 +1229,7 @@
     }
 
     function getSortedFilteredPolicies() {
-      const filtered = activePolicies.filter(p => matchesStatus(p) && matchesKitType(p) && matchesRemark(p));
+      const filtered = activePolicies.filter(p => matchesStatus(p) && matchesKitType(p) && matchesTelegram(p));
       const mul = sortDirection === "asc" ? 1 : -1;
 
       return filtered.sort((a, b) => {
@@ -1246,7 +1253,7 @@
     }
 
     function updateCountsAndRender() {
-      const baseForStatusCounts = activePolicies.filter(p => matchesKitType(p) && matchesRemark(p));
+      const baseForStatusCounts = activePolicies.filter(p => matchesKitType(p) && matchesTelegram(p));
       const total = baseForStatusCounts.length;
       const delivery = baseForStatusCounts.filter(p => isDeliveredPolicy(p)).length;
       const pending = total - delivery;
