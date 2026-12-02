@@ -292,7 +292,7 @@
             </p>
           </div>
 
-          <!-- QR #1: Shown ONLY when Transaction Date <= 12 Nov 2026 (or blank) -->
+          <!-- QR #1: Shown ONLY when Transaction Date <= 2026-11-12 (or blank) -->
           <div id="qrCardOld" class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-xl border border-indigo-100 shadow-sm">
             <div class="flex flex-col sm:flex-row items-center gap-4">
               <div id="qrCodeCanvasOld" class="w-32 h-32 rounded-lg border border-slate-200 p-1.5 bg-white flex items-center justify-center shrink-0"></div>
@@ -316,7 +316,7 @@
             </a>
           </div>
 
-          <!-- QR #2: Shown ONLY when Transaction Date > 12 Nov 2026 -->
+          <!-- QR #2: Shown ONLY when Transaction Date > 2026-11-12 -->
           <div id="qrCardNew" class="hidden flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-xl border border-emerald-200 shadow-sm">
             <div class="flex flex-col sm:flex-row items-center gap-4">
               <div id="qrCodeCanvasNew" class="w-32 h-32 rounded-lg border border-slate-200 p-1.5 bg-white flex items-center justify-center shrink-0"></div>
@@ -403,8 +403,8 @@
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx1UhBG9YdWFQVJS0Upukv0zPjueu-tICqrjNB9a2LQb4qxLCEXmpPJ17W1md9EgLHJvQ/exec";
     const OLD_MS_FORM_URL = "https://forms.cloud.microsoft/r/Nb4QkVGqBk";
     const NEW_MS_FORM_URL = "https://forms.cloud.microsoft/pages/responsepage.aspx?id=XjAHcGQma065pMTVzP0VJOwVUaKGcedPpZfQDMfAH-5UQ0FDTzFYRlJPWlJDTzIyUTZRUDg2QkFHRS4u&origin=QRCode&route=shorturl";
-    // Cutoff: 12 Nov 2026 (local midnight)
-    const TXN_CUTOFF_DATE = new Date(2026, 10, 12, 0, 0, 0, 0);
+    // Cutoff key: 2026-11-12 (12 Nov 2026)
+    const TXN_CUTOFF_KEY = "2026-11-12";
 
     let agentList = [];
     let activePolicies = [];
@@ -437,43 +437,67 @@
     });
 
     function getTransactionDateRaw(p) {
-      if (!p) return "";
-      return p.transactionDate || p["Transaction Date"] || p.transaction_date || p.txnDate || "";
+      if (!p || typeof p !== "object") return "";
+      const direct = p.transactionDate ?? p["Transaction Date"] ?? p.transaction_date ?? p.txnDate;
+      if (direct !== undefined && direct !== null && String(direct).trim() !== "") {
+        return direct;
+      }
+      for (const [k, v] of Object.entries(p)) {
+        const cleanKey = String(k).trim().toLowerCase().replace(/[\s_-]+/g, "");
+        if (cleanKey === "transactiondate" && v !== undefined && v !== null && String(v).trim() !== "") {
+          return v;
+        }
+      }
+      return "";
     }
 
-    function parseDateToLocalDay(raw) {
-      if (!raw) return null;
+    // Returns YYYY-MM-DD in local calendar terms or null if blank/invalid
+    function toDateKey(raw) {
+      if (raw === undefined || raw === null) return null;
       if (raw instanceof Date && !isNaN(raw.getTime())) {
-        return new Date(raw.getFullYear(), raw.getMonth(), raw.getDate(), 0, 0, 0, 0);
+        const y = raw.getFullYear();
+        const m = String(raw.getMonth() + 1).padStart(2, "0");
+        const d = String(raw.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
       }
+
       const str = String(raw).trim();
       if (!str) return null;
 
-      // ISO date YYYY-MM-DD
+      // YYYY-MM-DD or YYYY/MM/DD (exact sheet format: 2026-12-01, 2026-03-02)
       const isoMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
       if (isoMatch) {
-        return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]), 0, 0, 0, 0);
+        const y = isoMatch[1];
+        const m = String(Number(isoMatch[2])).padStart(2, "0");
+        const d = String(Number(isoMatch[3])).padStart(2, "0");
+        return `${y}-${m}-${d}`;
       }
 
-      // Month name format e.g. "12 Nov 2026" or "Nov 12, 2026"
-      const parsed = new Date(str);
-      if (!isNaN(parsed.getTime())) {
-        return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), 0, 0, 0, 0);
-      }
-
-      // DD/MM/YYYY fallback
+      // DD/MM/YYYY or DD-MM-YYYY
       const dmyMatch = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
       if (dmyMatch) {
-        return new Date(Number(dmyMatch[3]), Number(dmyMatch[2]) - 1, Number(dmyMatch[1]), 0, 0, 0, 0);
+        const y = dmyMatch[3];
+        const m = String(Number(dmyMatch[2])).padStart(2, "0");
+        const d = String(Number(dmyMatch[1])).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+
+      // e.g. "12 Nov 2026" or "Nov 12, 2026"
+      const parsed = new Date(str);
+      if (!isNaN(parsed.getTime())) {
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, "0");
+        const d = String(parsed.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
       }
 
       return null;
     }
 
     function isAfterNov12_2026(rawDate) {
-      const d = parseDateToLocalDay(rawDate);
-      if (!d) return false;
-      return d.getTime() > TXN_CUTOFF_DATE.getTime();
+      const key = toDateKey(rawDate);
+      if (!key) return false;
+      return key > TXN_CUTOFF_KEY;
     }
 
     function renderSingleQr(containerId, url) {
@@ -482,26 +506,30 @@
       qrContainer.innerHTML = "";
 
       if (typeof QRCode !== "undefined") {
-        new QRCode(qrContainer, {
-          text: url,
-          width: 112,
-          height: 112,
-          colorDark: "#0f172a",
-          colorLight: "#ffffff",
-          correctLevel: QRCode.CorrectLevel.M
-        });
-      } else {
-        qrContainer.innerHTML = `<span class="text-[10px] text-center text-slate-500 font-medium">Use link</span>`;
+        try {
+          new QRCode(qrContainer, {
+            text: url,
+            width: 112,
+            height: 112,
+            colorDark: "#0f172a",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M
+          });
+          return;
+        } catch (_) {}
       }
+
+      qrContainer.innerHTML = `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-center text-indigo-600 underline font-medium">Open Form Link</a>`;
     }
 
     function updatePhysicalKitQrSection(policy) {
       const rawTxn = getTransactionDateRaw(policy);
+      const formattedKey = toDateKey(rawTxn);
       const showNewForm = isAfterNov12_2026(rawTxn);
 
-      document.getElementById("modalTxnDateLabel").textContent = rawTxn
-        ? String(rawTxn)
-        : "Not recorded (defaults to ≤ 12 Nov 2026)";
+      document.getElementById("modalTxnDateLabel").textContent = formattedKey
+        ? `${formattedKey} (${showNewForm ? "> 2026-11-12" : "≤ 2026-11-12"})`
+        : "Not recorded (defaults to ≤ 2026-11-12)";
 
       const qrCardOld = document.getElementById("qrCardOld");
       const qrCardNew = document.getElementById("qrCardNew");
@@ -1135,6 +1163,7 @@
       currentSelectedPolicy = p;
       const isEPolicy = isEPolicyKitType(p.kitType);
       const rawTxn = getTransactionDateRaw(p);
+      const formattedTxn = toDateKey(rawTxn) || (rawTxn ? String(rawTxn) : "-");
 
       document.getElementById("modalPolicyNo").textContent = p.policyNumber;
       const kitBadge = document.getElementById("modalKitBadge");
@@ -1145,7 +1174,7 @@
 
       document.getElementById("detailPolicyNo").textContent = p.policyNumber || "-";
       document.getElementById("detailPoName").textContent = p.poName || "-";
-      document.getElementById("detailTxnDate").textContent = rawTxn || "-";
+      document.getElementById("detailTxnDate").textContent = formattedTxn;
       document.getElementById("detailKitType").textContent = p.kitType || "-";
       document.getElementById("detailTransfer").textContent = p.transferCase || "-";
       document.getElementById("detailProduct").textContent = p.product || "-";
