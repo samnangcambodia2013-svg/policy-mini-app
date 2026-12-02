@@ -283,35 +283,61 @@
           </div>
         </div>
 
-        <!-- PHYSICAL KIT ONLY: QR Code & Form Link (No Embed) -->
+        <!-- PHYSICAL KIT ONLY: Exclusive QR Code & Form Link based on Transaction Date -->
         <div id="physicalKitFormSection" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-900">2026 Physical Policy Kit Tracking</h4>
-              <p class="text-[11px] text-slate-600 mt-0.5">Scan the QR code on another device or open the Microsoft Form in a new tab.</p>
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-900">2026 Physical Policy Kit Tracking</h4>
+            <p class="text-[11px] text-slate-600 mt-0.5">
+              Transaction Date: <strong id="modalTxnDateLabel">-</strong>
+            </p>
+          </div>
+
+          <!-- QR #1: Shown ONLY when Transaction Date <= 12 Nov 2026 (or blank) -->
+          <div id="qrCardOld" class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-xl border border-indigo-100 shadow-sm">
+            <div class="flex flex-col sm:flex-row items-center gap-4">
+              <div id="qrCodeCanvasOld" class="w-32 h-32 rounded-lg border border-slate-200 p-1.5 bg-white flex items-center justify-center shrink-0"></div>
+              <div class="text-center sm:text-left space-y-1">
+                <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                  Transaction Date ≤ 12 Nov 2026
+                </span>
+                <div class="text-sm font-bold text-slate-800">Existing Physical Kit Form</div>
+                <p class="text-xs text-slate-500 leading-relaxed">
+                  Scan QR on another device or open the form for policies on or before <strong>12 Nov 2026</strong>.
+                </p>
+                <a href="https://forms.cloud.microsoft/r/Nb4QkVGqBk" target="_blank" rel="noopener noreferrer"
+                   class="inline-block text-xs font-mono text-indigo-600 hover:underline break-all">
+                  https://forms.cloud.microsoft/r/Nb4QkVGqBk
+                </a>
+              </div>
             </div>
             <a href="https://forms.cloud.microsoft/r/Nb4QkVGqBk" target="_blank" rel="noopener noreferrer"
                class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm transition shrink-0">
-              <span>Open MS Form</span>
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
-              </svg>
+              <span>Open Form</span>
             </a>
           </div>
 
-          <!-- QR Code Card -->
-          <div class="flex flex-col sm:flex-row items-center gap-4 bg-white p-4 rounded-xl border border-indigo-100 shadow-sm">
-            <div id="qrCodeCanvas" class="w-36 h-36 rounded-lg border border-slate-200 p-2 bg-white flex items-center justify-center shrink-0"></div>
-            <div class="text-center sm:text-left space-y-1.5">
-              <div class="text-sm font-bold text-slate-800">Scan QR to Browse on Another Device</div>
-              <p class="text-xs text-slate-500 leading-relaxed">
-                Scan this QR code with your phone camera to fill out the 2026 Physical Policy Kit Tracking form directly on another device.
-              </p>
-              <a href="https://forms.cloud.microsoft/r/Nb4QkVGqBk" target="_blank" rel="noopener noreferrer"
-                 class="inline-block text-xs font-mono text-indigo-600 hover:underline break-all pt-0.5">
-                https://forms.cloud.microsoft/r/Nb4QkVGqBk
-              </a>
+          <!-- QR #2: Shown ONLY when Transaction Date > 12 Nov 2026 -->
+          <div id="qrCardNew" class="hidden flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-xl border border-emerald-200 shadow-sm">
+            <div class="flex flex-col sm:flex-row items-center gap-4">
+              <div id="qrCodeCanvasNew" class="w-32 h-32 rounded-lg border border-slate-200 p-1.5 bg-white flex items-center justify-center shrink-0"></div>
+              <div class="text-center sm:text-left space-y-1">
+                <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  Transaction Date &gt; 12 Nov 2026
+                </span>
+                <div class="text-sm font-bold text-slate-800">New Physical Kit Form</div>
+                <p class="text-xs text-slate-500 leading-relaxed">
+                  Scan QR on another device or open the new form for policies after <strong>12 Nov 2026</strong>.
+                </p>
+                <a href="https://forms.cloud.microsoft/pages/responsepage.aspx?id=XjAHcGQma065pMTVzP0VJOwVUaKGcedPpZfQDMfAH-5UQ0FDTzFYRlJPWlJDTzIyUTZRUDg2QkFHRS4u&origin=QRCode&route=shorturl" target="_blank" rel="noopener noreferrer"
+                   class="inline-block text-xs font-mono text-emerald-700 hover:underline break-all">
+                  https://forms.cloud.microsoft/pages/responsepage.aspx?...
+                </a>
+              </div>
             </div>
+            <a href="https://forms.cloud.microsoft/pages/responsepage.aspx?id=XjAHcGQma065pMTVzP0VJOwVUaKGcedPpZfQDMfAH-5UQ0FDTzFYRlJPWlJDTzIyUTZRUDg2QkFHRS4u&origin=QRCode&route=shorturl" target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition shrink-0">
+              <span>Open New Form</span>
+            </a>
           </div>
         </div>
 
@@ -326,6 +352,10 @@
             <div>
               <span class="text-slate-400 block font-medium">PO Name</span>
               <span id="detailPoName" class="font-semibold text-slate-800 break-words">--</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block font-medium">Transaction Date</span>
+              <span id="detailTxnDate" class="font-semibold text-slate-800 break-words">--</span>
             </div>
             <div>
               <span class="text-slate-400 block font-medium">Kit Type</span>
@@ -371,7 +401,10 @@
 
   <script>
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx1UhBG9YdWFQVJS0Upukv0zPjueu-tICqrjNB9a2LQb4qxLCEXmpPJ17W1md9EgLHJvQ/exec";
-    const MS_FORM_URL = "https://forms.cloud.microsoft/r/Nb4QkVGqBk";
+    const OLD_MS_FORM_URL = "https://forms.cloud.microsoft/r/Nb4QkVGqBk";
+    const NEW_MS_FORM_URL = "https://forms.cloud.microsoft/pages/responsepage.aspx?id=XjAHcGQma065pMTVzP0VJOwVUaKGcedPpZfQDMfAH-5UQ0FDTzFYRlJPWlJDTzIyUTZRUDg2QkFHRS4u&origin=QRCode&route=shorturl";
+    // Cutoff: 12 Nov 2026 (local midnight)
+    const TXN_CUTOFF_DATE = new Date(2026, 10, 12, 0, 0, 0, 0);
 
     let agentList = [];
     let activePolicies = [];
@@ -400,26 +433,87 @@
     window.addEventListener("DOMContentLoaded", async () => {
       document.getElementById("modalDateRemark").value = new Date().toISOString().split("T")[0];
       updateSortIndicators();
-      renderQrCode();
       await fetchAgentList();
     });
 
-    function renderQrCode() {
-      const qrContainer = document.getElementById("qrCodeCanvas");
+    function getTransactionDateRaw(p) {
+      if (!p) return "";
+      return p.transactionDate || p["Transaction Date"] || p.transaction_date || p.txnDate || "";
+    }
+
+    function parseDateToLocalDay(raw) {
+      if (!raw) return null;
+      if (raw instanceof Date && !isNaN(raw.getTime())) {
+        return new Date(raw.getFullYear(), raw.getMonth(), raw.getDate(), 0, 0, 0, 0);
+      }
+      const str = String(raw).trim();
+      if (!str) return null;
+
+      // ISO date YYYY-MM-DD
+      const isoMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (isoMatch) {
+        return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]), 0, 0, 0, 0);
+      }
+
+      // Month name format e.g. "12 Nov 2026" or "Nov 12, 2026"
+      const parsed = new Date(str);
+      if (!isNaN(parsed.getTime())) {
+        return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), 0, 0, 0, 0);
+      }
+
+      // DD/MM/YYYY fallback
+      const dmyMatch = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+      if (dmyMatch) {
+        return new Date(Number(dmyMatch[3]), Number(dmyMatch[2]) - 1, Number(dmyMatch[1]), 0, 0, 0, 0);
+      }
+
+      return null;
+    }
+
+    function isAfterNov12_2026(rawDate) {
+      const d = parseDateToLocalDay(rawDate);
+      if (!d) return false;
+      return d.getTime() > TXN_CUTOFF_DATE.getTime();
+    }
+
+    function renderSingleQr(containerId, url) {
+      const qrContainer = document.getElementById(containerId);
       if (!qrContainer) return;
       qrContainer.innerHTML = "";
 
       if (typeof QRCode !== "undefined") {
         new QRCode(qrContainer, {
-          text: MS_FORM_URL,
-          width: 120,
-          height: 120,
+          text: url,
+          width: 112,
+          height: 112,
           colorDark: "#0f172a",
           colorLight: "#ffffff",
           correctLevel: QRCode.CorrectLevel.M
         });
       } else {
-        qrContainer.innerHTML = `<span class="text-[11px] text-center text-slate-500 font-medium">Open link on right</span>`;
+        qrContainer.innerHTML = `<span class="text-[10px] text-center text-slate-500 font-medium">Use link</span>`;
+      }
+    }
+
+    function updatePhysicalKitQrSection(policy) {
+      const rawTxn = getTransactionDateRaw(policy);
+      const showNewForm = isAfterNov12_2026(rawTxn);
+
+      document.getElementById("modalTxnDateLabel").textContent = rawTxn
+        ? String(rawTxn)
+        : "Not recorded (defaults to ≤ 12 Nov 2026)";
+
+      const qrCardOld = document.getElementById("qrCardOld");
+      const qrCardNew = document.getElementById("qrCardNew");
+
+      if (showNewForm) {
+        qrCardOld.classList.add("hidden");
+        qrCardNew.classList.remove("hidden");
+        renderSingleQr("qrCodeCanvasNew", NEW_MS_FORM_URL);
+      } else {
+        qrCardNew.classList.add("hidden");
+        qrCardOld.classList.remove("hidden");
+        renderSingleQr("qrCodeCanvasOld", OLD_MS_FORM_URL);
       }
     }
 
@@ -566,7 +660,6 @@
       const pendingCount = total - deliveryCount;
       const rateDelivery = total ? Math.round((deliveryCount / total) * 100) : 0;
 
-      // Group by Agent
       const agentMap = new Map();
       agentList.forEach(ag => {
         agentMap.set(ag, { agent: ag, total: 0, delivery: 0, pending: 0, rate: 0 });
@@ -1032,7 +1125,7 @@
 
       if (!isEPolicy && remarkVal) {
         physicalFormSection.classList.remove("hidden");
-        renderQrCode();
+        updatePhysicalKitQrSection(currentSelectedPolicy);
       } else {
         physicalFormSection.classList.add("hidden");
       }
@@ -1041,6 +1134,7 @@
     function openEditModal(p) {
       currentSelectedPolicy = p;
       const isEPolicy = isEPolicyKitType(p.kitType);
+      const rawTxn = getTransactionDateRaw(p);
 
       document.getElementById("modalPolicyNo").textContent = p.policyNumber;
       const kitBadge = document.getElementById("modalKitBadge");
@@ -1051,6 +1145,7 @@
 
       document.getElementById("detailPolicyNo").textContent = p.policyNumber || "-";
       document.getElementById("detailPoName").textContent = p.poName || "-";
+      document.getElementById("detailTxnDate").textContent = rawTxn || "-";
       document.getElementById("detailKitType").textContent = p.kitType || "-";
       document.getElementById("detailTransfer").textContent = p.transferCase || "-";
       document.getElementById("detailProduct").textContent = p.product || "-";
