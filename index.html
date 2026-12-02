@@ -64,11 +64,11 @@
 
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-600">Delivery</span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-600">Delivered To Customer</span>
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
           </div>
           <div id="kpiDelivery" class="text-2xl font-bold text-emerald-600 mt-1">0</div>
-          <div id="kpiDeliverySub" class="text-[11px] text-slate-500 mt-1">Physical Delivered + ePolicy Linked</div>
+          <div id="kpiDeliverySub" class="text-[11px] text-slate-500 mt-1">Delivered + ePolicy Linked</div>
         </div>
 
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
@@ -77,7 +77,7 @@
             <span class="w-2 h-2 rounded-full bg-amber-500"></span>
           </div>
           <div id="kpiPendingDelivery" class="text-2xl font-bold text-amber-600 mt-1">0</div>
-          <div id="kpiPendingSub" class="text-[11px] text-slate-500 mt-1">Awaiting delivery / Telegram link</div>
+          <div id="kpiPendingSub" class="text-[11px] text-slate-500 mt-1">Not yet delivered / linked</div>
         </div>
 
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
@@ -127,7 +127,7 @@
                     Total <span id="dashSort_total" class="text-slate-400 ml-0.5"></span>
                   </th>
                   <th onclick="sortAgentDashboard('delivery')" class="py-2.5 px-3 text-right cursor-pointer hover:text-slate-800 whitespace-nowrap">
-                    Delivery <span id="dashSort_delivery" class="text-slate-400 ml-0.5"></span>
+                    Delivered <span id="dashSort_delivery" class="text-slate-400 ml-0.5"></span>
                   </th>
                   <th onclick="sortAgentDashboard('pending')" class="py-2.5 px-3 text-right cursor-pointer hover:text-slate-800 whitespace-nowrap">
                     Pending Delivery <span id="dashSort_pending" class="text-slate-400 ml-0.5"></span>
@@ -175,7 +175,7 @@
             All (<span id="countAll">0</span>)
           </button>
           <button id="filterDelivery" onclick="setStatusFilter('delivery')" class="px-3 py-1.5 rounded-md transition text-slate-600 hover:text-slate-900 whitespace-nowrap">
-            Delivery (<span id="countDelivery">0</span>)
+            Delivered To Customer (<span id="countDelivery">0</span>)
           </button>
           <button id="filterPending" onclick="setStatusFilter('pending')" class="px-3 py-1.5 rounded-md transition text-slate-600 hover:text-slate-900 whitespace-nowrap">
             Pending Delivery (<span id="countPending">0</span>)
@@ -428,18 +428,27 @@
       return normalized === "epolicykit" || normalized === "epolicy";
     }
 
-    // Delivery definition: Physical Kit Delivered OR ePolicyKit Linked
+    // Rule:
+    // - If remark === "Delivered To Customer" -> Delivered To Customer
+    // - Else if kitType is ePolicy Kit and (telegramLinkage === "Linked" or remark === "Linked") -> Delivered To Customer
+    // - Else -> Pending Delivery
     function isDeliveredPolicy(p) {
       const rem = (p.remark || "").trim().toLowerCase();
-      if (isEPolicyKitType(p.kitType)) {
-        const tg = (p.telegramLinkage || "").trim().toLowerCase();
-        return rem === "linked telegram" || rem === "delivered to customer" || rem === "linked" || tg === "linked";
+      const tg = (p.telegramLinkage || "").trim().toLowerCase();
+
+      if (rem === "delivered to customer") {
+        return true;
       }
-      return rem === "delivered to customer" || rem === "delivered" || rem === "deliver";
+
+      if (isEPolicyKitType(p.kitType) && (tg === "linked" || rem === "linked" || rem === "linked telegram")) {
+        return true;
+      }
+
+      return false;
     }
 
-    function getDeliveryCategoryLabel(p) {
-      return isDeliveredPolicy(p) ? "Delivery" : "Pending Delivery";
+    function getDeliveryStatusText(p) {
+      return isDeliveredPolicy(p) ? "Delivered To Customer" : "Pending Delivery";
     }
 
     async function fetchAgentList() {
@@ -588,24 +597,21 @@
           return (a[dashSortField] - b[dashSortField]) * mul;
         });
 
-      // Update Dashboard Sort Icons
       ["agent", "total", "delivery", "pending", "rate"].forEach(col => {
         const el = document.getElementById(`dashSort_${col}`);
         if (el) el.textContent = dashSortField === col ? (dashSortDir === "asc" ? "▲" : "▼") : "";
       });
 
-      // Update Top KPI Cards
       document.getElementById("kpiTotal").textContent = total;
       document.getElementById("kpiAgentCount").textContent = `Across ${agentStats.length} active agent${agentStats.length === 1 ? "" : "s"}`;
       document.getElementById("kpiDelivery").textContent = deliveryCount;
-      document.getElementById("kpiDeliverySub").textContent = `Physical Delivered + ePolicy Linked`;
+      document.getElementById("kpiDeliverySub").textContent = `Delivered + ePolicy Linked`;
       document.getElementById("kpiPendingDelivery").textContent = pendingCount;
       document.getElementById("kpiPendingSub").textContent = `${total ? 100 - rateDelivery : 0}% pending delivery`;
       document.getElementById("kpiRateDelivery").textContent = `${rateDelivery}%`;
       document.getElementById("kpiProgressBar").style.width = `${rateDelivery}%`;
       document.getElementById("kpiRateSub").textContent = `${deliveryCount} of ${total} delivered`;
 
-      // Kit Type Breakdown
       const kitCounts = {};
       activePolicies.forEach(p => {
         const k = (p.kitType || "Unspecified").trim();
@@ -629,16 +635,15 @@
           `;
         }).join("") || `<div class="text-slate-400">No data</div>`;
 
-      // Delivery Status Breakdown
       const statusCounts = {
-        "Delivery": deliveryCount,
+        "Delivered To Customer": deliveryCount,
         "Pending Delivery": pendingCount
       };
       const remEl = document.getElementById("dashRemarkBreakdown");
       remEl.innerHTML = Object.entries(statusCounts)
         .map(([label, count]) => {
           const pct = total ? Math.round((count / total) * 100) : 0;
-          const barColor = label === "Delivery" ? "bg-emerald-500" : "bg-amber-500";
+          const barColor = label === "Delivered To Customer" ? "bg-emerald-500" : "bg-amber-500";
           return `
             <div>
               <div class="flex justify-between mb-1">
@@ -652,7 +657,6 @@
           `;
         }).join("");
 
-      // Per-Agent Delivery Performance Table
       document.getElementById("dashTableBadge").textContent = `${agentStats.length} Agent${agentStats.length === 1 ? "" : "s"}`;
       const tbody = document.getElementById("dashAgentTableBody");
       tbody.innerHTML = agentStats.map(st => {
@@ -686,7 +690,6 @@
     }
 
     function renderDynamicFilterPills() {
-      // 1. Render Kit Type Pills
       const kitGroup = document.getElementById("kitTypePillGroup");
       const uniqueKits = [...new Set(activePolicies.map(p => (p.kitType || "").trim()).filter(Boolean))].sort();
       if (!uniqueKits.includes(currentKitTypeFilter)) currentKitTypeFilter = "all";
@@ -703,7 +706,6 @@
       });
       kitGroup.innerHTML = kitHtml;
 
-      // 2. Render Remark Pills
       const remarkGroup = document.getElementById("remarkPillGroup");
       const uniqueRemarks = [...new Set(activePolicies.map(p => (p.remark || "").trim()).filter(Boolean))].sort();
       const hasBlankRemarks = activePolicies.some(p => !p.remark || p.remark.trim() === "");
@@ -824,8 +826,8 @@
         let valB = "";
 
         if (sortField === "deliveryStatus") {
-          valA = getDeliveryCategoryLabel(a);
-          valB = getDeliveryCategoryLabel(b);
+          valA = getDeliveryStatusText(a);
+          valB = getDeliveryStatusText(b);
         } else {
           valA = String(a[sortField] || "").trim();
           valB = String(b[sortField] || "").trim();
@@ -878,9 +880,10 @@
 
       tbody.innerHTML = policies.map(p => {
         const delivered = isDeliveredPolicy(p);
+        const statusText = getDeliveryStatusText(p);
         const statusBadge = delivered
-          ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Delivery</span>`
-          : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Pending Delivery</span>`;
+          ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">${statusText}</span>`
+          : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">${statusText}</span>`;
 
         const remarkText = (p.remark || "").trim()
           ? `<span class="font-medium text-slate-700">${p.remark}</span>`
@@ -921,6 +924,7 @@
 
       policies.forEach(p => {
         const delivered = isDeliveredPolicy(p);
+        const statusText = getDeliveryStatusText(p);
         const hasRemark = Boolean(p.remark && p.remark.trim() !== "");
         const card = document.createElement("div");
 
@@ -936,8 +940,8 @@
             </div>
             ${
               delivered 
-                ? `<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">Delivery</span>`
-                : `<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">Pending Delivery</span>`
+                ? `<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">${statusText}</span>`
+                : `<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">${statusText}</span>`
             }
           </div>
           <div class="text-xs text-slate-500 space-y-1 mb-3">
@@ -966,7 +970,7 @@
 
       const options = isEPolicy
         ? [
-            { value: "Linked Telegram", label: "Linked Telegram", desc: "Customer has linked Telegram (Counts as Delivery)" },
+            { value: "Linked Telegram", label: "Linked Telegram", desc: "Customer has linked Telegram (Counts as Delivered To Customer)" },
             { value: "Not yet Link", label: "Not yet Link", desc: "Telegram linkage still pending" }
           ]
         : [
@@ -976,7 +980,7 @@
 
       let normalizedCurrent = (currentVal || "").trim();
       if (isEPolicy) {
-        if (normalizedCurrent === "Delivered To Customer" || normalizedCurrent.toLowerCase() === "linked telegram") {
+        if (normalizedCurrent === "Delivered To Customer" || normalizedCurrent.toLowerCase() === "linked telegram" || normalizedCurrent.toLowerCase() === "linked") {
           normalizedCurrent = "Linked Telegram";
         } else if (normalizedCurrent === "Pending Delivery" || normalizedCurrent.toLowerCase() === "not yet link") {
           normalizedCurrent = "Not yet Link";
@@ -1129,6 +1133,9 @@
           currentSelectedPolicy.remark = remark;
           currentSelectedPolicy.reason = reason;
           currentSelectedPolicy.dateRemark = dateRemark;
+          if (isEPolicy && remark === "Linked Telegram") {
+            currentSelectedPolicy.telegramLinkage = "Linked";
+          }
           
           updateCountsAndRender();
           closeModal();
