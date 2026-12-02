@@ -85,11 +85,11 @@
 
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-blue-600">Delivered</span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-blue-600">Completed / Linked</span>
             <span class="w-2 h-2 rounded-full bg-blue-600"></span>
           </div>
           <div id="kpiDelivered" class="text-2xl font-bold text-blue-600 mt-1">0</div>
-          <div id="kpiPendingDelivery" class="text-[11px] text-slate-500 mt-1">0 pending delivery</div>
+          <div id="kpiPendingDelivery" class="text-[11px] text-slate-500 mt-1">0 pending / unlinked</div>
         </div>
       </div>
 
@@ -124,7 +124,7 @@
                   <th class="py-2.5 px-3 text-right">Total</th>
                   <th class="py-2.5 px-3 text-right">Needs Review</th>
                   <th class="py-2.5 px-3 text-right">Remarked</th>
-                  <th class="py-2.5 px-3 text-right">Delivered</th>
+                  <th class="py-2.5 px-3 text-right">Done / Linked</th>
                   <th class="py-2.5 px-4 text-right">Completion</th>
                 </tr>
               </thead>
@@ -175,13 +175,16 @@
 
   <!-- Modal Form -->
   <div id="editModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-3 sm:p-4">
-    <div class="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
       
       <!-- Modal Header -->
       <div class="px-5 py-3.5 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
         <div>
           <span class="text-[11px] uppercase font-semibold text-slate-400 tracking-wider">Policy Details & Update</span>
-          <h3 id="modalPolicyNo" class="text-base sm:text-lg font-bold text-slate-900">--</h3>
+          <div class="flex items-center gap-2">
+            <h3 id="modalPolicyNo" class="text-base sm:text-lg font-bold text-slate-900">--</h3>
+            <span id="modalKitBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">--</span>
+          </div>
         </div>
         <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-2xl font-bold p-1 leading-none">&times;</button>
       </div>
@@ -200,36 +203,67 @@
             Priority Action Fields
           </div>
 
-          <!-- Remark Dropdown -->
+          <!-- Dynamic Remark Option Selector (Radio Cards) -->
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Remark <span class="text-red-500">*</span></label>
-            <select id="modalRemark" onchange="handleRemarkChange(this.value)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
-              <option value="">-- Select Remark --</option>
-              <option value="Pending Delivery">Pending Delivery</option>
-              <option value="Delivered To Customer">Delivered To Customer</option>
-            </select>
+            <label class="block text-xs font-semibold text-slate-700 mb-2">Select Status / Remark <span class="text-red-500">*</span></label>
+            <div id="remarkOptionsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <!-- Dynamically rendered based on Physical Kit vs ePolicyKit -->
+            </div>
           </div>
 
-          <!-- Reason Dropdown Container (Hides when Delivered To Customer) -->
-          <div id="reasonContainer">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Reason <span class="text-red-500">*</span></label>
-            <select id="modalReason" onchange="toggleCustomReason(this.value)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
-              <option value="">-- Select Reason --</option>
-              <option value="Customer Requested Later Delivery">Customer Requested Later Delivery</option>
-              <option value="Customer Not Available">Customer Not Available</option>
-              <option value="Customer Changed Location">Customer Changed Location</option>
-              <option value="Customer Out of Country/Province">Customer Out of Country/Province</option>
-              <option value="Waiting for Appointment Confirmation">Waiting for Appointment Confirmation</option>
-              <option value="Unable to Contact Customer">Unable to Contact Customer</option>
-              <option value="__CUSTOM__">(Allow to add new / Custom Reason)</option>
-            </select>
-            <input id="customReasonInput" type="text" placeholder="Type new custom reason..." class="hidden mt-2 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-          </div>
-
-          <!-- Dynamic Date Field (No Overflow) -->
+          <!-- Dynamic Date Field -->
           <div class="w-full">
             <label id="dateLabel" class="block text-xs font-semibold text-slate-700 mb-1">Date Remark <span class="text-red-500">*</span></label>
             <input id="modalDateRemark" type="date" class="w-full max-w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+          </div>
+        </div>
+
+        <!-- PHYSICAL KIT ONLY: Embedded MS Form + QR Code -->
+        <div id="physicalKitFormSection" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-900">2026 Physical Policy Kit Tracking Form</h4>
+              <p class="text-[11px] text-slate-600 mt-0.5">Complete the form below or scan the QR code to open it on another device.</p>
+            </div>
+            <a href="https://forms.cloud.microsoft/r/Nb4QkVGqBk" target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg transition shrink-0">
+              <span>Open in New Tab</span>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+              </svg>
+            </a>
+          </div>
+
+          <!-- QR Code Card for Another Device -->
+          <div class="flex flex-col sm:flex-row items-center gap-4 bg-white p-3.5 rounded-xl border border-indigo-100 shadow-sm">
+            <img
+              src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=https%3A%2F%2Fforms.cloud.microsoft%2Fr%2FNb4QkVGqBk"
+              alt="Scan QR Code to open Microsoft Form"
+              class="w-28 h-28 rounded-lg border border-slate-200 p-1 bg-white shrink-0"
+            />
+            <div class="text-center sm:text-left space-y-1">
+              <div class="text-xs font-bold text-slate-800">Scan QR to Browse on Another Device</div>
+              <p class="text-[11px] text-slate-500 leading-relaxed">
+                Point your phone camera at this QR code to submit the Physical Policy Kit tracking form directly on mobile.
+              </p>
+              <div class="text-[11px] font-mono text-indigo-600 break-all pt-0.5">
+                https://forms.cloud.microsoft/r/Nb4QkVGqBk
+              </div>
+            </div>
+          </div>
+
+          <!-- Embedded MS Form Iframe -->
+          <div class="w-full rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm">
+            <iframe
+              id="msFormIframe"
+              src="https://forms.cloud.microsoft/r/Nb4QkVGqBk?embed=true"
+              class="w-full h-[420px] border-0"
+              allowfullscreen
+              webkitallowfullscreen
+              mozallowfullscreen
+              msallowfullscreen
+              title="2026 Physical Policy Kit Tracking Form">
+            </iframe>
           </div>
         </div>
 
@@ -289,9 +323,12 @@
 
   <script>
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx1UhBG9YdWFQVJS0Upukv0zPjueu-tICqrjNB9a2LQb4qxLCEXmpPJ17W1md9EgLHJvQ/exec";
+    const MS_FORM_URL = "https://forms.cloud.microsoft/r/Nb4QkVGqBk";
+
     let agentList = [];
     let activePolicies = [];
     let currentSelectedPolicy = null;
+    let selectedRemarkValue = "";
     let currentFilter = "all";
     let currentKitTypeFilter = "all";
     let currentRemarkFilter = "all";
@@ -303,6 +340,16 @@
       document.getElementById("modalDateRemark").value = new Date().toISOString().split("T")[0];
       await fetchAgentList();
     });
+
+    function isEPolicyKitType(kitType) {
+      const normalized = (kitType || "").trim().toLowerCase().replace(/\s+/g, "");
+      return normalized === "epolicykit" || normalized === "epolicy";
+    }
+
+    function isCompletedRemark(remark) {
+      const val = (remark || "").trim();
+      return val === "Delivered To Customer" || val === "Linked Telegram" || val === "Linked telegram";
+    }
 
     async function fetchAgentList() {
       try {
@@ -345,7 +392,6 @@
         dashboard.classList.add("hidden");
         try {
           let allPolicies = [];
-          // Try single endpoint first; fall back to fetching each agent in parallel
           try {
             const res = await fetch(`${SCRIPT_URL}?action=getAllPolicies`);
             const json = await res.json();
@@ -408,8 +454,8 @@
       const total = activePolicies.length;
       const remarked = activePolicies.filter(p => p.remark && p.remark.trim() !== "").length;
       const pending = total - remarked;
-      const delivered = activePolicies.filter(p => (p.remark || "").trim() === "Delivered To Customer").length;
-      const pendingDelivery = activePolicies.filter(p => (p.remark || "").trim() === "Pending Delivery").length;
+      const delivered = activePolicies.filter(p => isCompletedRemark(p.remark)).length;
+      const pendingDelivery = remarked - delivered;
 
       const remarkedPct = total ? Math.round((remarked / total) * 100) : 0;
       const pendingPct = total ? 100 - remarkedPct : 0;
@@ -429,7 +475,7 @@
         const hasRem = Boolean(p.remark && p.remark.trim() !== "");
         if (hasRem) {
           stat.remarked += 1;
-          if (p.remark.trim() === "Delivered To Customer") stat.delivered += 1;
+          if (isCompletedRemark(p.remark)) stat.delivered += 1;
         } else {
           stat.pending += 1;
         }
@@ -446,7 +492,7 @@
       document.getElementById("kpiProgressBar").style.width = `${remarkedPct}%`;
       document.getElementById("kpiRemarkedPct").textContent = `${remarkedPct}% completed`;
       document.getElementById("kpiDelivered").textContent = delivered;
-      document.getElementById("kpiPendingDelivery").textContent = `${pendingDelivery} pending delivery`;
+      document.getElementById("kpiPendingDelivery").textContent = `${pendingDelivery} pending / not yet linked`;
 
       // Kit Type Breakdown
       const kitCounts = {};
@@ -483,9 +529,9 @@
         .sort((a, b) => b[1] - a[1])
         .map(([label, count]) => {
           const pct = total ? Math.round((count / total) * 100) : 0;
-          const barColor = label === "Delivered To Customer"
+          const barColor = isCompletedRemark(label)
             ? "bg-emerald-500"
-            : label === "Pending Delivery"
+            : (label === "Pending Delivery" || label === "Not yet Link")
             ? "bg-amber-500"
             : "bg-slate-400";
           return `
@@ -680,7 +726,7 @@
           ${
             hasRemark 
               ? `<div class="bg-emerald-50 border border-emerald-100 p-2 rounded text-[11px] text-emerald-800 leading-snug">
-                  <span class="font-bold">${p.remark}</span>${(!isDelivered && p.reason) ? `: ${p.reason}` : ""}
+                  <span class="font-bold">${p.remark}</span>
                   ${p.dateRemark ? `<div class="text-[10px] text-emerald-600 mt-0.5 font-medium">${isDelivered ? "Delivered Date" : "Date Remark"}: ${p.dateRemark}</div>` : ""}
                  </div>`
               : `<div class="text-[11px] text-slate-400 italic">Click card to record remark</div>`
@@ -692,23 +738,91 @@
       });
     }
 
-    function handleRemarkChange(remarkVal) {
-      const reasonContainer = document.getElementById("reasonContainer");
+    function renderRemarkOptionsForKit(isEPolicy, currentVal) {
+      const container = document.getElementById("remarkOptionsContainer");
+
+      const options = isEPolicy
+        ? [
+            { value: "Linked Telegram", label: "Linked Telegram", desc: "Customer has linked Telegram" },
+            { value: "Not yet Link", label: "Not yet Link", desc: "Telegram linkage still pending" }
+          ]
+        : [
+            { value: "Delivered To Customer", label: "Deliver", desc: "Physical kit delivered to customer" },
+            { value: "Pending Delivery", label: "Pending", desc: "Physical kit awaiting delivery" }
+          ];
+
+      // Map legacy values for ePolicyKit if previously saved
+      let normalizedCurrent = (currentVal || "").trim();
+      if (isEPolicy) {
+        if (normalizedCurrent === "Delivered To Customer" || normalizedCurrent.toLowerCase() === "linked telegram") {
+          normalizedCurrent = "Linked Telegram";
+        } else if (normalizedCurrent === "Pending Delivery" || normalizedCurrent.toLowerCase() === "not yet link") {
+          normalizedCurrent = "Not yet Link";
+        }
+      }
+
+      selectedRemarkValue = options.some(o => o.value === normalizedCurrent) ? normalizedCurrent : "";
+
+      container.innerHTML = options.map(opt => {
+        const isChecked = selectedRemarkValue === opt.value;
+        const safeVal = opt.value.replace(/'/g, "\\'");
+        return `
+          <label onclick="selectRemarkOption('${safeVal}')"
+            class="flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition bg-white ${
+              isChecked
+                ? "border-blue-600 ring-2 ring-blue-500/20 bg-blue-50/40"
+                : "border-slate-200 hover:border-slate-300"
+            }">
+            <input type="radio" name="remarkRadioOption" value="${opt.value}" ${isChecked ? "checked" : ""}
+              class="mt-0.5 h-4 w-4 text-blue-600 border-slate-300 focus:ring-blue-500" />
+            <div>
+              <div class="text-xs font-bold text-slate-800">${opt.label}</div>
+              <div class="text-[11px] text-slate-500 leading-tight mt-0.5">${opt.desc}</div>
+            </div>
+          </label>
+        `;
+      }).join("");
+
+      updateModalSectionsVisibility(isEPolicy, selectedRemarkValue);
+    }
+
+    function selectRemarkOption(val) {
+      selectedRemarkValue = val;
+      const isEPolicy = isEPolicyKitType(currentSelectedPolicy?.kitType);
+      renderRemarkOptionsForKit(isEPolicy, val);
+    }
+
+    function updateModalSectionsVisibility(isEPolicy, remarkVal) {
       const dateLabel = document.getElementById("dateLabel");
+      const physicalFormSection = document.getElementById("physicalKitFormSection");
 
       if (remarkVal === "Delivered To Customer") {
-        reasonContainer.classList.add("hidden");
         dateLabel.innerHTML = `Delivered Date <span class="text-red-500">*</span>`;
+      } else if (remarkVal === "Linked Telegram") {
+        dateLabel.innerHTML = `Linked Date <span class="text-red-500">*</span>`;
       } else {
-        reasonContainer.classList.remove("hidden");
         dateLabel.innerHTML = `Date Remark <span class="text-red-500">*</span>`;
+      }
+
+      // Show embedded MS Form + QR ONLY when Physical Kit is selected and an option is checked
+      if (!isEPolicy && remarkVal) {
+        physicalFormSection.classList.remove("hidden");
+      } else {
+        physicalFormSection.classList.add("hidden");
       }
     }
 
     function openEditModal(p) {
       currentSelectedPolicy = p;
+      const isEPolicy = isEPolicyKitType(p.kitType);
 
       document.getElementById("modalPolicyNo").textContent = p.policyNumber;
+      const kitBadge = document.getElementById("modalKitBadge");
+      kitBadge.textContent = p.kitType || "Standard Kit";
+      kitBadge.className = isEPolicy
+        ? "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800"
+        : "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800";
+
       document.getElementById("detailPolicyNo").textContent = p.policyNumber || "-";
       document.getElementById("detailPoName").textContent = p.poName || "-";
       document.getElementById("detailKitType").textContent = p.kitType || "-";
@@ -727,75 +841,29 @@
         warningBanner.classList.add("hidden");
       }
 
-      const remarkSelect = document.getElementById("modalRemark");
-      remarkSelect.value = p.remark || "";
-      handleRemarkChange(remarkSelect.value);
-
-      const reasonSelect = document.getElementById("modalReason");
-      const customInput = document.getElementById("customReasonInput");
-      const standardReasons = [
-        "Customer Requested Later Delivery",
-        "Customer Not Available",
-        "Customer Changed Location",
-        "Customer Out of Country/Province",
-        "Waiting for Appointment Confirmation",
-        "Unable to Contact Customer"
-      ];
-
-      if (p.reason && !standardReasons.includes(p.reason)) {
-        reasonSelect.value = "__CUSTOM__";
-        customInput.value = p.reason;
-        customInput.classList.remove("hidden");
-      } else {
-        reasonSelect.value = p.reason || "";
-        customInput.value = "";
-        customInput.classList.add("hidden");
-      }
+      renderRemarkOptionsForKit(isEPolicy, p.remark || "");
 
       document.getElementById("modalDateRemark").value = p.dateRemark || new Date().toISOString().split("T")[0];
-
       document.getElementById("editModal").classList.remove("hidden");
-    }
-
-    function toggleCustomReason(val) {
-      const customInput = document.getElementById("customReasonInput");
-      if (val === "__CUSTOM__") {
-        customInput.classList.remove("hidden");
-        customInput.focus();
-      } else {
-        customInput.classList.add("hidden");
-        customInput.value = "";
-      }
     }
 
     function closeModal() {
       document.getElementById("editModal").classList.add("hidden");
+      document.getElementById("physicalKitFormSection").classList.add("hidden");
       currentSelectedPolicy = null;
+      selectedRemarkValue = "";
     }
 
     async function submitUpdate() {
       if (!currentSelectedPolicy) return;
 
-      const remark = document.getElementById("modalRemark").value;
+      const remark = selectedRemarkValue;
       const dateRemark = document.getElementById("modalDateRemark").value;
-      let reason = "";
+      const reason = ""; // Reason option removed per requirement
 
       if (!remark) {
-        alert("Please select a Remark.");
+        alert("Please select a status option.");
         return;
-      }
-
-      if (remark === "Delivered To Customer") {
-        reason = "";
-      } else {
-        reason = document.getElementById("modalReason").value;
-        if (reason === "__CUSTOM__") {
-          reason = document.getElementById("customReasonInput").value.trim();
-        }
-        if (!reason) {
-          alert("Please select or enter a Reason.");
-          return;
-        }
       }
 
       if (!dateRemark) {
@@ -803,12 +871,11 @@
         return;
       }
 
-      const isEPolicyKit = (currentSelectedPolicy.kitType || "").trim().toLowerCase() === "epolicy kit";
-      if (isEPolicyKit && remark === "Delivered To Customer") {
+      const isEPolicy = isEPolicyKitType(currentSelectedPolicy.kitType);
+      if (isEPolicy && remark === "Linked Telegram") {
         const confirmTelegram = confirm(
           "តើអ្នកប្រាកដទេថា អតិថិជននេះបានលីងតេលេក្រាមរួចរាល់ហើយ?\n" +
-          "Are you sure this policy is already link to telegram?\n\n" +
-          "បញ្ចាក់៖ ករណី ePolicyKit ដែលបានលីងតេលេក្រាម ទើបសំគាល់ថា Delivery To Customer"
+          "Are you sure this policy is already linked to Telegram?"
         );
         if (!confirmTelegram) return;
       }
