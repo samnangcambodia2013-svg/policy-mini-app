@@ -826,7 +826,6 @@
           valB = String(b[sortField] || "").trim();
         }
 
-        // Numeric sort if policyNumber
         if (sortField === "policyNumber" && !isNaN(valA) && !isNaN(valB) && valA !== "" && valB !== "") {
           return (Number(valA) - Number(valB)) * mul;
         }
