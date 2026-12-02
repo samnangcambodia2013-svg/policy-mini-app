@@ -40,12 +40,37 @@
         </select>
       </div>
 
-      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Direct Search</label>
+      <!-- Direct Search with Live Suggestions (Policy No. or PO Name) -->
+      <div id="searchBoxWrapper" class="relative bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Search Policy No. / PO Name</label>
         <div class="flex gap-2">
-          <input id="directSearchInput" type="text" placeholder="Policy No..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+          <div class="relative w-full">
+            <input
+              id="directSearchInput"
+              type="text"
+              autocomplete="off"
+              oninput="handleSearchInput()"
+              onfocus="handleSearchInput()"
+              onkeydown="handleSearchKeydown(event)"
+              placeholder="Policy No. or PO Name..."
+              class="w-full border border-slate-300 rounded-lg pl-3 pr-7 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            >
+            <button
+              id="clearSearchBtn"
+              type="button"
+              onclick="clearSearchBox()"
+              class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-sm font-bold leading-none"
+              title="Clear search"
+            >&times;</button>
+          </div>
           <button onclick="directSearch()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg transition shrink-0">Find</button>
         </div>
+
+        <!-- Autocomplete Dropdown -->
+        <div
+          id="searchSuggestionsDropdown"
+          class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-40 max-h-72 overflow-y-auto divide-y divide-slate-100"
+        ></div>
       </div>
     </div>
 
@@ -403,13 +428,17 @@
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx1UhBG9YdWFQVJS0Upukv0zPjueu-tICqrjNB9a2LQb4qxLCEXmpPJ17W1md9EgLHJvQ/exec";
     const OLD_MS_FORM_URL = "https://forms.cloud.microsoft/r/Nb4QkVGqBk";
     const NEW_MS_FORM_URL = "https://forms.cloud.microsoft/pages/responsepage.aspx?id=XjAHcGQma065pMTVzP0VJOwVUaKGcedPpZfQDMfAH-5UQ0FDTzFYRlJPWlJDTzIyUTZRUDg2QkFHRS4u&origin=QRCode&route=shorturl";
-    // Cutoff key: 2026-11-12 (12 Nov 2026)
     const TXN_CUTOFF_KEY = "2026-11-12";
 
     let agentList = [];
     let activePolicies = [];
     let currentSelectedPolicy = null;
     let selectedRemarkValue = "";
+
+    // Search autocomplete states
+    let searchDebounceTimer = null;
+    let currentSuggestions = [];
+    let highlightedSuggestionIndex = -1;
 
     // Filter states
     let currentFilter = "all"; // 'all' | 'delivery' | 'pending'
@@ -436,6 +465,268 @@
       await fetchAgentList();
     });
 
+    // Close autocomplete dropdown when clicking outside
+    document.addEventListener("click", (e) => {
+      const wrapper = document.getElementById("searchBoxWrapper");
+      if (wrapper && !wrapper.contains(e.target)) {
+        hideSearchDropdown();
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function highlightMatch(text, query) {
+      const safeText = escapeHtml(text);
+      if (!query) return safeText;
+      const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(`(${escapedQuery})`, "ig");
+      return safeText.replace(regex, `<mark class="bg-yellow-200 text-slate-900 rounded px-0.5">$1</mark>`);
+    }
+
+    function getLocalSearchMatches(query) {
+      const q = query.trim().toLowerCase();
+      if (!q || !activePolicies.length) return [];
+      return activePolicies
+        .filter(p => {
+          const pol = String(p.policyNumber || "").toLowerCase();
+          const po = String(p.poName || "").toLowerCase();
+          return pol.includes(q) || po.includes(q);
+        })
+        .slice(0, 12);
+    }
+
+    function handleSearchInput() {
+      const input = document.getElementById("directSearchInput");
+      const clearBtn = document.getElementById("clearSearchBtn");
+      const q = input.value.trim();
+
+      if (q) {
+        clearBtn.classList.remove("hidden");
+      } else {
+        clearBtn.classList.add("hidden");
+        hideSearchDropdown();
+        return;
+      }
+
+      highlightedSuggestionIndex = -1;
+
+      // 1. Show instant matches from currently loaded policies
+      const localMatches = getLocalSearchMatches(q);
+      if (localMatches.length > 0) {
+        renderSearchSuggestions(localMatches, q, true);
+      } else if (q.length >= 2) {
+        renderSearchLoading(q);
+      } else {
+        hideSearchDropdown();
+      }
+
+      // 2. Query Google Sheet backend for full-database matches (debounced 300ms)
+      clearTimeout(searchDebounceTimer);
+      if (q.length >= 2) {
+        searchDebounceTimer = setTimeout(async () => {
+          try {
+            const res = await fetch(
+              `${SCRIPT_URL}?action=searchPolicy&query=${encodeURIComponent(q)}&policyNumber=${encodeURIComponent(q)}`
+            );
+            const json = await res.json();
+            if (document.getElementById("directSearchInput").value.trim() !== q) return;
+
+            let remoteResults = [];
+            if (json.status === "success") {
+              if (Array.isArray(json.results) && json.results.length) {
+                remoteResults = json.results;
+              } else if (json.found && json.data) {
+                remoteResults = [json.data];
+              }
+            }
+
+            // Merge local + remote without duplicates by policyNumber
+            const mergedMap = new Map();
+            localMatches.forEach(item => mergedMap.set(String(item.policyNumber), item));
+            remoteResults.forEach(item => {
+              if (item && item.policyNumber !== undefined) {
+                mergedMap.set(String(item.policyNumber), item);
+              }
+            });
+
+            renderSearchSuggestions([...mergedMap.values()].slice(0, 15), q, false);
+          } catch (_) {
+            if (!localMatches.length) {
+              renderSearchSuggestions([], q, false);
+            }
+          }
+        }, 300);
+      }
+    }
+
+    function renderSearchLoading(query) {
+      const dropdown = document.getElementById("searchSuggestionsDropdown");
+      dropdown.innerHTML = `
+        <div class="px-3.5 py-3 text-xs text-slate-400 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span>
+          Searching Sheet for "${escapeHtml(query)}"...
+        </div>
+      `;
+      dropdown.classList.remove("hidden");
+    }
+
+    function renderSearchSuggestions(items, query, isPartialLocal) {
+      const dropdown = document.getElementById("searchSuggestionsDropdown");
+      currentSuggestions = items;
+
+      if (!items.length) {
+        dropdown.innerHTML = `
+          <div class="px-3.5 py-3 text-xs text-slate-400 text-center">
+            No matching Policy No. or PO Name found for "${escapeHtml(query)}"
+          </div>
+        `;
+        dropdown.classList.remove("hidden");
+        return;
+      }
+
+      const headerNote = `
+        <div class="px-3 py-1.5 bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex justify-between items-center">
+          <span>Matching Policies (${items.length})</span>
+          <span>${isPartialLocal ? "Checking full sheet..." : "Click to open"}</span>
+        </div>
+      `;
+
+      const rowsHtml = items.map((item, idx) => {
+        const delivered = isDeliveredPolicy(item);
+        const statusPill = delivered
+          ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Delivered</span>`
+          : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">Pending</span>`;
+
+        const isHighlighted = idx === highlightedSuggestionIndex;
+
+        return `
+          <button
+            type="button"
+            onclick="selectSearchSuggestion(${idx})"
+            class="w-full text-left px-3.5 py-2.5 transition flex items-start justify-between gap-2 ${
+              isHighlighted ? "bg-blue-50" : "hover:bg-blue-50/70"
+            }"
+          >
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 truncate">
+                ${highlightMatch(item.poName || "Unknown PO", query)}
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span class="font-mono font-semibold text-blue-700">#${highlightMatch(item.policyNumber, query)}</span>
+                <span>• ${escapeHtml(item.kitType || "-")}</span>
+                ${item.agentName ? `<span>• ${escapeHtml(item.agentName)}</span>` : ""}
+              </div>
+            </div>
+            <div class="shrink-0 mt-0.5">${statusPill}</div>
+          </button>
+        `;
+      }).join("");
+
+      dropdown.innerHTML = headerNote + rowsHtml;
+      dropdown.classList.remove("hidden");
+    }
+
+    function selectSearchSuggestion(index) {
+      const selected = currentSuggestions[index];
+      if (!selected) return;
+
+      // Sync with activePolicies if already loaded so updates reflect in table/cards
+      const existingIdx = activePolicies.findIndex(
+        p => String(p.policyNumber) === String(selected.policyNumber)
+      );
+      if (existingIdx !== -1) {
+        activePolicies[existingIdx] = { ...activePolicies[existingIdx], ...selected };
+        openEditModal(activePolicies[existingIdx]);
+      } else {
+        openEditModal(selected);
+      }
+
+      hideSearchDropdown();
+    }
+
+    function handleSearchKeydown(e) {
+      const dropdown = document.getElementById("searchSuggestionsDropdown");
+      const isOpen = !dropdown.classList.contains("hidden") && currentSuggestions.length > 0;
+
+      if (e.key === "ArrowDown" && isOpen) {
+        e.preventDefault();
+        highlightedSuggestionIndex = (highlightedSuggestionIndex + 1) % currentSuggestions.length;
+        renderSearchSuggestions(currentSuggestions, document.getElementById("directSearchInput").value.trim(), false);
+      } else if (e.key === "ArrowUp" && isOpen) {
+        e.preventDefault();
+        highlightedSuggestionIndex =
+          (highlightedSuggestionIndex - 1 + currentSuggestions.length) % currentSuggestions.length;
+        renderSearchSuggestions(currentSuggestions, document.getElementById("directSearchInput").value.trim(), false);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (isOpen && highlightedSuggestionIndex >= 0) {
+          selectSearchSuggestion(highlightedSuggestionIndex);
+        } else {
+          directSearch();
+        }
+      } else if (e.key === "Escape") {
+        hideSearchDropdown();
+      }
+    }
+
+    function hideSearchDropdown() {
+      const dropdown = document.getElementById("searchSuggestionsDropdown");
+      if (dropdown) dropdown.classList.add("hidden");
+      highlightedSuggestionIndex = -1;
+    }
+
+    function clearSearchBox() {
+      const input = document.getElementById("directSearchInput");
+      input.value = "";
+      document.getElementById("clearSearchBtn").classList.add("hidden");
+      currentSuggestions = [];
+      hideSearchDropdown();
+      input.focus();
+    }
+
+    async function directSearch() {
+      const query = document.getElementById("directSearchInput").value.trim();
+      if (!query) return;
+
+      showStatus("Searching...", "info");
+      try {
+        const res = await fetch(
+          `${SCRIPT_URL}?action=searchPolicy&query=${encodeURIComponent(query)}&policyNumber=${encodeURIComponent(query)}`
+        );
+        const json = await res.json();
+
+        let results = [];
+        if (json.status === "success") {
+          if (Array.isArray(json.results) && json.results.length) {
+            results = json.results;
+          } else if (json.found && json.data) {
+            results = [json.data];
+          }
+        }
+
+        if (results.length === 1) {
+          hideSearchDropdown();
+          showStatus("Policy found", "success");
+          const existing = activePolicies.find(p => String(p.policyNumber) === String(results[0].policyNumber));
+          openEditModal(existing || results[0]);
+        } else if (results.length > 1) {
+          showStatus(`${results.length} matching policies found`, "success");
+          renderSearchSuggestions(results, query, false);
+        } else {
+          showStatus("No matching Policy No. or PO Name", "error");
+          renderSearchSuggestions([], query, false);
+        }
+      } catch (err) {
+        showStatus("Search request failed", "error");
+      }
+    }
+
     function getTransactionDateRaw(p) {
       if (!p || typeof p !== "object") return "";
       const direct = p.transactionDate ?? p["Transaction Date"] ?? p.transaction_date ?? p.txnDate;
@@ -451,7 +742,6 @@
       return "";
     }
 
-    // Returns YYYY-MM-DD in local calendar terms or null if blank/invalid
     function toDateKey(raw) {
       if (raw === undefined || raw === null) return null;
       if (raw instanceof Date && !isNaN(raw.getTime())) {
@@ -464,7 +754,6 @@
       const str = String(raw).trim();
       if (!str) return null;
 
-      // YYYY-MM-DD or YYYY/MM/DD (exact sheet format: 2026-12-01, 2026-03-02)
       const isoMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
       if (isoMatch) {
         const y = isoMatch[1];
@@ -473,7 +762,6 @@
         return `${y}-${m}-${d}`;
       }
 
-      // DD/MM/YYYY or DD-MM-YYYY
       const dmyMatch = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
       if (dmyMatch) {
         const y = dmyMatch[3];
@@ -482,7 +770,6 @@
         return `${y}-${m}-${d}`;
       }
 
-      // e.g. "12 Nov 2026" or "Nov 12, 2026"
       const parsed = new Date(str);
       if (!isNaN(parsed.getTime())) {
         const y = parsed.getFullYear();
@@ -550,10 +837,6 @@
       return normalized === "epolicykit" || normalized === "epolicy";
     }
 
-    // Rule:
-    // - If remark === "Delivered To Customer" -> Delivered To Customer
-    // - Else if kitType is ePolicy Kit and (telegramLinkage === "Linked" or remark === "Linked") -> Delivered To Customer
-    // - Else -> Pending Delivery
     function isDeliveredPolicy(p) {
       const rem = (p.remark || "").trim().toLowerCase();
       const tg = (p.telegramLinkage || "").trim().toLowerCase();
@@ -1272,25 +1555,6 @@
       } finally {
         saveBtn.disabled = false;
         saveBtn.textContent = "Save Update";
-      }
-    }
-
-    async function directSearch() {
-      const policyNo = document.getElementById("directSearchInput").value.trim();
-      if (!policyNo) return;
-
-      showStatus("Locating policy...", "info");
-      try {
-        const res = await fetch(`${SCRIPT_URL}?action=searchPolicy&policyNumber=${encodeURIComponent(policyNo)}`);
-        const json = await res.json();
-        if (json.status === "success" && json.found) {
-          showStatus("Policy found", "success");
-          openEditModal(json.data);
-        } else {
-          showStatus("Policy not found", "error");
-        }
-      } catch (err) {
-        showStatus("Search request failed", "error");
       }
     }
 
