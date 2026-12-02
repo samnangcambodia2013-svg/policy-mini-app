@@ -119,7 +119,7 @@
       </div>
 
       <!-- Breakdown & Agent Delivery Summary -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
         <!-- Kit Type & Delivery Status Distribution -->
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4">
           <div>
@@ -132,33 +132,51 @@
           </div>
         </div>
 
-        <!-- Per-Agent Delivery Performance Table -->
-        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-          <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <!-- Per-Agent Delivery Performance Table (Shows all agents without inner scroll) -->
+        <div class="lg:col-span-3 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
             <div>
               <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Agent Delivery Performance</h3>
               <p class="text-[11px] text-slate-400">Click column headers to sort • Click any agent row to inspect policies</p>
             </div>
             <span id="dashTableBadge" class="text-[11px] font-semibold text-slate-500 bg-white border border-slate-200 px-2.5 py-1 rounded-full">0 Agents</span>
           </div>
-          <div class="overflow-x-auto max-h-72 overflow-y-auto">
+          <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
-              <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 font-semibold sticky top-0 border-b border-slate-200 select-none">
+              <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 font-semibold border-b border-slate-200 select-none">
                 <tr>
-                  <th onclick="sortAgentDashboard('agent')" class="py-2.5 px-4 cursor-pointer hover:text-slate-800 whitespace-nowrap">
+                  <th rowspan="2" onclick="sortAgentDashboard('agent')" class="py-2.5 px-3 cursor-pointer hover:text-slate-800 whitespace-nowrap align-middle border-r border-slate-200">
                     Agent <span id="dashSort_agent" class="text-slate-400 ml-0.5"></span>
                   </th>
-                  <th onclick="sortAgentDashboard('total')" class="py-2.5 px-3 text-right cursor-pointer hover:text-slate-800 whitespace-nowrap">
-                    Total <span id="dashSort_total" class="text-slate-400 ml-0.5"></span>
+                  <th colspan="3" class="py-1.5 px-2 text-center text-indigo-800 bg-indigo-50/70 border-b border-r border-slate-200 whitespace-nowrap">
+                    Physical Kit
                   </th>
-                  <th onclick="sortAgentDashboard('delivery')" class="py-2.5 px-3 text-right cursor-pointer hover:text-slate-800 whitespace-nowrap">
-                    Delivered <span id="dashSort_delivery" class="text-slate-400 ml-0.5"></span>
+                  <th colspan="3" class="py-1.5 px-2 text-center text-purple-800 bg-purple-50/70 border-b border-r border-slate-200 whitespace-nowrap">
+                    ePolicy Kit
                   </th>
-                  <th onclick="sortAgentDashboard('pending')" class="py-2.5 px-3 text-right cursor-pointer hover:text-slate-800 whitespace-nowrap">
-                    Pending Delivery <span id="dashSort_pending" class="text-slate-400 ml-0.5"></span>
-                  </th>
-                  <th onclick="sortAgentDashboard('rate')" class="py-2.5 px-4 text-right cursor-pointer hover:text-slate-800 whitespace-nowrap">
+                  <th rowspan="2" onclick="sortAgentDashboard('rate')" class="py-2.5 px-3 text-right cursor-pointer hover:text-slate-800 whitespace-nowrap align-middle">
                     Rate Delivery <span id="dashSort_rate" class="text-slate-400 ml-0.5"></span>
+                  </th>
+                </tr>
+                <tr>
+                  <th onclick="sortAgentDashboard('physDelivered')" class="py-1.5 px-2 text-right cursor-pointer hover:text-slate-800 whitespace-nowrap bg-indigo-50/30">
+                    Delivered <span id="dashSort_physDelivered" class="text-slate-400 ml-0.5"></span>
+                  </th>
+                  <th onclick="sortAgentDashboard('physPending')" class="py-1.5 px-2 text-right cursor-pointer hover:text-slate-800 whitespace-nowrap bg-indigo-50/30">
+                    Pending Deliver <span id="dashSort_physPending" class="text-slate-400 ml-0.5"></span>
+                  </th>
+                  <th onclick="sortAgentDashboard('physTotal')" class="py-1.5 px-2 text-right cursor-pointer hover:text-slate-800 whitespace-nowrap bg-indigo-50/30 border-r border-slate-200">
+                    Total <span id="dashSort_physTotal" class="text-slate-400 ml-0.5"></span>
+                  </th>
+
+                  <th onclick="sortAgentDashboard('epolDelivered')" class="py-1.5 px-2 text-right cursor-pointer hover:text-slate-800 whitespace-nowrap bg-purple-50/30">
+                    Delivered <span id="dashSort_epolDelivered" class="text-slate-400 ml-0.5"></span>
+                  </th>
+                  <th onclick="sortAgentDashboard('epolPending')" class="py-1.5 px-2 text-right cursor-pointer hover:text-slate-800 whitespace-nowrap bg-purple-50/30">
+                    Pending Deliver <span id="dashSort_epolPending" class="text-slate-400 ml-0.5"></span>
+                  </th>
+                  <th onclick="sortAgentDashboard('epolTotal')" class="py-1.5 px-2 text-right cursor-pointer hover:text-slate-800 whitespace-nowrap bg-purple-50/30 border-r border-slate-200">
+                    Total <span id="dashSort_epolTotal" class="text-slate-400 ml-0.5"></span>
                   </th>
                 </tr>
               </thead>
@@ -451,7 +469,7 @@
     let sortDirection = "asc";
 
     // Dashboard Agent Table sort state
-    let dashSortField = "total";
+    let dashSortField = "physTotal";
     let dashSortDir = "desc";
 
     const ACTIVE_PILL_CLASS = "px-3 py-1.5 rounded-md transition bg-blue-600 text-white font-semibold whitespace-nowrap";
@@ -524,7 +542,6 @@
 
       highlightedSuggestionIndex = -1;
 
-      // 1. Show instant matches from currently loaded policies
       const localMatches = getLocalSearchMatches(q);
       if (localMatches.length > 0) {
         renderSearchSuggestions(localMatches, q, true);
@@ -534,7 +551,6 @@
         hideSearchDropdown();
       }
 
-      // 2. Query Google Sheet backend for full-database matches (debounced 300ms)
       clearTimeout(searchDebounceTimer);
       if (q.length >= 2) {
         searchDebounceTimer = setTimeout(async () => {
@@ -554,7 +570,6 @@
               }
             }
 
-            // Merge local + remote without duplicates by policyNumber
             const mergedMap = new Map();
             localMatches.forEach(item => mergedMap.set(String(item.policyNumber), item));
             remoteResults.forEach(item => {
@@ -980,19 +995,57 @@
 
       const agentMap = new Map();
       agentList.forEach(ag => {
-        agentMap.set(ag, { agent: ag, total: 0, delivery: 0, pending: 0, rate: 0 });
+        agentMap.set(ag, {
+          agent: ag,
+          total: 0,
+          delivery: 0,
+          pending: 0,
+          physDelivered: 0,
+          physPending: 0,
+          physTotal: 0,
+          epolDelivered: 0,
+          epolPending: 0,
+          epolTotal: 0,
+          rate: 0
+        });
       });
+
       activePolicies.forEach(p => {
         const ag = (p.agentName || p.servicingAgent || "Unassigned").trim();
         if (!agentMap.has(ag)) {
-          agentMap.set(ag, { agent: ag, total: 0, delivery: 0, pending: 0, rate: 0 });
+          agentMap.set(ag, {
+            agent: ag,
+            total: 0,
+            delivery: 0,
+            pending: 0,
+            physDelivered: 0,
+            physPending: 0,
+            physTotal: 0,
+            epolDelivered: 0,
+            epolPending: 0,
+            epolTotal: 0,
+            rate: 0
+          });
         }
         const stat = agentMap.get(ag);
+        const delivered = isDeliveredPolicy(p);
+        const isEPolicy = isEPolicyKitType(p.kitType);
+
         stat.total += 1;
-        if (isDeliveredPolicy(p)) {
+        if (delivered) {
           stat.delivery += 1;
         } else {
           stat.pending += 1;
+        }
+
+        if (isEPolicy) {
+          stat.epolTotal += 1;
+          if (delivered) stat.epolDelivered += 1;
+          else stat.epolPending += 1;
+        } else {
+          stat.physTotal += 1;
+          if (delivered) stat.physDelivered += 1;
+          else stat.physPending += 1;
         }
       });
 
@@ -1008,7 +1061,17 @@
           return (a[dashSortField] - b[dashSortField]) * mul;
         });
 
-      ["agent", "total", "delivery", "pending", "rate"].forEach(col => {
+      const sortKeys = [
+        "agent",
+        "physDelivered",
+        "physPending",
+        "physTotal",
+        "epolDelivered",
+        "epolPending",
+        "epolTotal",
+        "rate"
+      ];
+      sortKeys.forEach(col => {
         const el = document.getElementById(`dashSort_${col}`);
         if (el) el.textContent = dashSortField === col ? (dashSortDir === "asc" ? "▲" : "▼") : "";
       });
@@ -1036,7 +1099,7 @@
           return `
             <div>
               <div class="flex justify-between mb-1">
-                <span class="font-medium text-slate-700">${label}</span>
+                <span class="font-medium text-slate-700">${escapeHtml(label)}</span>
                 <span class="text-slate-500 font-semibold">${count} <span class="text-slate-400 font-normal">(${pct}%)</span></span>
               </div>
               <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
@@ -1079,16 +1142,22 @@
         const safeAgent = st.agent.replace(/'/g, "\\'");
         return `
           <tr onclick="drillDownAgent('${safeAgent}')" class="hover:bg-blue-50/50 cursor-pointer transition">
-            <td class="py-2.5 px-4 font-semibold text-slate-800 whitespace-nowrap">${st.agent}</td>
-            <td class="py-2.5 px-3 text-right font-semibold text-slate-700">${st.total}</td>
-            <td class="py-2.5 px-3 text-right text-emerald-600 font-semibold">${st.delivery}</td>
-            <td class="py-2.5 px-3 text-right ${st.pending > 0 ? "text-amber-600 font-semibold" : "text-slate-400"}">${st.pending}</td>
-            <td class="py-2.5 px-4 text-right">
+            <td class="py-2 px-3 font-semibold text-slate-800 whitespace-nowrap border-r border-slate-100">${escapeHtml(st.agent)}</td>
+
+            <td class="py-2 px-2 text-right text-emerald-600 font-semibold">${st.physDelivered}</td>
+            <td class="py-2 px-2 text-right ${st.physPending > 0 ? "text-amber-600 font-semibold" : "text-slate-400"}">${st.physPending}</td>
+            <td class="py-2 px-2 text-right font-bold text-slate-800 border-r border-slate-100">${st.physTotal}</td>
+
+            <td class="py-2 px-2 text-right text-emerald-600 font-semibold">${st.epolDelivered}</td>
+            <td class="py-2 px-2 text-right ${st.epolPending > 0 ? "text-amber-600 font-semibold" : "text-slate-400"}">${st.epolPending}</td>
+            <td class="py-2 px-2 text-right font-bold text-slate-800 border-r border-slate-100">${st.epolTotal}</td>
+
+            <td class="py-2 px-3 text-right whitespace-nowrap">
               <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}">${st.rate}%</span>
             </td>
           </tr>
         `;
-      }).join("") || `<tr><td colspan="5" class="py-6 text-center text-slate-400">No agent records found.</td></tr>`;
+      }).join("") || `<tr><td colspan="8" class="py-6 text-center text-slate-400">No agent records found.</td></tr>`;
     }
 
     function drillDownAgent(agentName) {
